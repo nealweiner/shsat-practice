@@ -136,6 +136,7 @@ function pickReal(real, n){
 }
 window.learn = function(id){
   var c = CONCEPTS.find(function(x){ return x.id===id; });
+  cs(c.id).learned = true; persist();   // mark learned on open so the daily set advances to the next concept, not the same early lesson
   L = { c:c, step:'card', check:c.check.slice(), real: pickReal(realFor(c), REAL_PER_LESSON), i:0, cr:0, rr:0, sid:newSessionId(), t0:activeNow() };
   cardView();
 };
