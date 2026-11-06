@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHSAT Practice Test A</title>
+<!--
+  Practice Test A, answered alongside the DOE's own printable test.
+  The test itself is not copied here: the left pane loads the DOE's PDF from the DOE's
+  site. This page holds only the item list, each item's answer format, and the answer key
+  (read from the DOE's "Explanations Appendix"). Progress is saved after every change, so a
+  reload, a closed tab or a dead battery loses nothing. Results go to the activity log that
+  feeds parent.html (log.js).
+-->
+<style>
+  *{box-sizing:border-box}
+  :root{--ink:#1a202c;--mute:#5a6678;--line:#d5dbe5;--blue:#2b6cb0;--bg:#f4f6fa;--ok:#1f7a3a;--bad:#b42318}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+  button:disabled{opacity:.5;cursor:default}
+  .meta{color:var(--mute);font-size:13px}
+  /* start / results screens */
+  .page{max-width:720px;margin:0 auto;padding:24px 16px 60px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+  h1{font-size:24px;margin:6px 0}
+  h2{font-size:18px;margin:0 0 8px}
+  /* test screen */
+  #test{display:none;height:100vh;flex-direction:column}
+  #bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  #clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;min-width:84px}
+  #clock.low{color:var(--bad)}
+  #main{flex:1;display:flex;min-height:0}
+  #pdfpane{flex:1.4;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--line);background:#525659}
+  #pdfpane iframe{flex:1;border:0;width:100%;background:#fff}
+  #pdfnote{background:#fff;padding:6px 10px;font-size:13px;border-bottom:1px solid var(--line)}
+  #side{flex:1;min-width:300px;max-width:520px;display:flex;flex-direction:column;background:#fff}
+  #qbox{flex:1;overflow:auto;padding:16px}
+  #nav{border-top:1px solid var(--line);padding:10px;max-height:38vh;overflow:auto}
+  .grid{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 10px}
+  .grid button{width:44px;padding:4px 0;font-size:12px;position:relative}
+  .grid button.ans{background:#e6eef8;border-color:#9db7d8}
+  .grid button.cur{outline:2px solid var(--blue)}
+  .grid button.flag::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:#d97706}
+  .opt{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:6px 0;cursor:pointer;user-select:none}
+  .opt.on{border-color:var(--blue);background:#e6eef8;font-weight:700}
+  .opt input{margin:0}
+  .row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+  .row label{min-width:120px}
+  select,input[type=text]{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;min-width:120px}
+  .hint{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--mute);margin:10px 0}
+  .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+  @media (max-width:820px){#main{flex-direction:column}#pdfpane{flex:1.2}#side{max-width:none;min-width:0;flex:1}}
+</style>
+<script src="config.js"></script>
+<script src="log.js"></script>
+</head>
+<body>
+
+<div id="start" class="page"></div>
+
+<div id="test">
+  <div id="bar">
+    <b>Practice Test A</b>
+    <span id="secname" class="meta"></span>
+    <span style="flex:1"></span>
+    <span id="clock"></span>
+    <button id="pausebtn" onclick="togglePause()">Pause</button>
+    <button onclick="openReview()">Review &amp; submit</button>
+  </div>
+  <div id="main">
+    <div id="pdfpane">
+      <div id="pdfnote"></div>
+      <iframe id="pdf" title="DOE Practice Test A (printable)"></iframe>
+    </div>
+    <div id="side">
+      <div id="qbox"></div>
+      <div id="nav"></div>
+    </div>
+  </div>
+</div>
+
+<div id="results" class="page" style="display:none"></div>
+
+<script>
+/* ------------------------------------------------------------------ sources */
+const DOE = 'https://nycshsat.myassessmentsupport.com/resources/';
+const PDF_TEST = DOE + 'SHSAT%20Practice%20Test%20A%20Printable%20Test_revised.pdf';
+const PDF_EXPL = DOE + 'SHSAT%20Practice%20Test%20A%20Explanations%20Appendix_revised.pdf';
+const TOTAL_SECS = 180 * 60;   // the real SHSAT: 180 minutes for both sections together
+const KEY = 'testA';           // saved under localStorage 'shsat:testA'
+
+/* ------------------------------------------------------------------ the key
+   Item kinds:
+     mc     one letter            a: 'B'
+     multi  several letters       a: ['C','E'], n: number of choices
+     num    typed number          a: number (fractions and mixed numbers accepted)
+     drop   one pick per blank    blanks: [[choices...], ...], a: [answers...]
+     sort   each row to a box     rows, boxes, a: [box index per row]
+     tiles  one tile per box      tiles, boxes: count, a: [tile per box]
+     ray    number-line ray       a: {x, closed, dir}
+   page = page of the printable test; ex = page of the Explanations Appendix.
+   t (reading) = mistake type, as in the Test A Reading Study Guide:
+     whole = whole passage (summary, structure, central idea), ev = evidence,
+     lines = exact words or lines, edit = revising/editing. */
+const SETS = { 1: 'Set 1 (poem)', 2: 'Set 2', 3: 'Set 3', 4: 'Set 4', 5: 'Set 5', 6: 'Set 6', 7: 'Set 7 (revising/editing)', S: 'Standalone (editing)' };
+const ELA = [
+  ['1-1','mc','B',4,'whole'],['1-2','mc','B',5,'ev'],['1-3','mc','D',6,'lines'],
+  ['1-4','multi',['C','E'],7,'whole',5],['1-5','mc','C',8,'lines'],['1-6','mc','A',9,'whole'],
+  ['1-7','sort',null,10,'ev'],
+  ['2-1','mc','D',13,'ev'],['2-2','mc','D',14,'lines'],['2-3','mc','B',15,'ev'],['2-4','mc','C',16,'whole'],['2-5','mc','A',17,'whole'],['2-6','mc','B',18,'whole'],
+  ['3-1','mc','C',22,'lines'],['3-2','mc','C',23,'ev'],['3-3','mc','B',24,'lines'],['3-4','mc','A',25,'whole'],['3-5','mc','A',26,'whole'],['3-6','mc','A',27,'whole'],
+  ['4-1','mc','D',31,'lines'],['4-2','mc','C',32,'lines'],['4-3','mc','D',33,'whole'],['4-4','mc','C',34,'ev'],['4-5','mc','D',35,'whole'],['4-6','mc','D',36,'ev'],['4-7','mc','A',37,'whole'],['4-8','mc','B',38,'whole'],['4-9','mc','A',39,'whole'],
+  ['5-1','mc','D',42,'ev'],['5-2','mc','A',43,'whole'],['5-3','mc','B',44,'lines'],['5-4','mc','C',45,'lines'],['5-5','mc','C',46,'whole'],['5-6','mc','A',47,'whole'],['5-7','mc','B',48,'ev'],
+  ['6-1','mc','C',51,'lines'],['6-2','mc','C',52,'whole'],['6-3','mc','D',53,'ev'],['6-4','mc','A',54,'whole'],['6-5','mc','B',55,'whole'],['6-6','mc','D',56,'whole'],['6-7','mc','C',57,'whole'],
+  ['7-1','mc','A',61,'edit'],['7-2','tiles1',null,62,'edit'],['7-3','mc','A',63,'edit'],['7-4','mc','D',64,'edit'],['7-5','mc','C',65,'edit'],
+  ['S-1','mc','C',68,'edit'],['S-2','mc','D',69,'edit'],['S-3','sent',null,70,'edit']
+];
+// explanation pages for reading items (item page in the appendix + 1)
+const ELA_EX = {'1-1':6,'1-2':8,'1-3':10,'1-4':12,'1-5':14,'1-6':16,'1-7':18,'2-1':22,'2-2':24,'2-3':26,'2-4':28,'2-5':30,'2-6':32,
+  '3-1':37,'3-2':39,'3-3':41,'3-4':43,'3-5':45,'3-6':47,'4-1':52,'4-2':54,'4-3':56,'4-4':58,'4-5':60,'4-6':62,'4-7':64,'4-8':66,'4-9':68,
+  '5-1':72,'5-2':74,'5-3':76,'5-4':78,'5-5':80,'5-6':82,'5-7':84,'6-1':88,'6-2':90,'6-3':92,'6-4':94,'6-5':96,'6-6':98,'6-7':100,
+  '7-1':105,'7-2':107,'7-3':109,'7-4':111,'7-5':113,'S-1':117,'S-2':119,'S-3':121};
+
+const ITEMS = [];
+ELA.forEach(([id, kind, a, page, t, n]) => {
+  const it = { id: 'E' + id, sec: 'ELA', label: id, set: id.split('-')[0], kind, a, page, ex: ELA_EX[id], t };
+  if (kind === 'multi') { it.n = n; it.pick = 2; }
+  if (kind === 'sort') {   // Set 1 Item 7: sort the five quotations into the two boxes
+    it.rows = ['Lines 3–4', 'Lines 5–7', 'Lines 11–12', 'Lines 17–18', 'Lines 24–25'];
+    it.boxes = ['Nature’s Unspoiled Beauty is Splendid', 'Human Creations Detract from Natural Wonder'];
+    it.a = [1, 0, 1, 0, 0];
+  }
+  if (kind === 'tiles1') { it.kind = 'pos'; it.choices = ['Tile 1', 'Tile 2', 'Tile 3', 'Tile 4']; it.a = 'Tile 4'; it.hint = 'Tiles counted left to right as they appear in the PDF.'; }
+  if (kind === 'sent')   { it.kind = 'pos'; it.choices = ['Sentence 1', 'Sentence 2', 'Sentence 3', 'Sentence 4']; it.a = 'Sentence 4'; }
+  ITEMS.push(it);
+});
+const MATH = {1:'A',2:'B',3:-4,4:45,5:'D',6:'A',7:'A',9:162,11:'B',12:'B',13:'D',14:63,15:'B',16:'B',18:'A',19:'A',20:'D',
+  21:'B',22:'B',23:'D',24:'C',25:99,26:'D',28:'D',29:'B',30:'C',31:'C',32:'-13/3',33:'B',34:'C',35:'B',36:'B',38:'D',39:'C',40:'D',
+  41:'C',42:'D',44:'C',45:'A',46:'D',47:'C',48:'C',49:'A',50:'7/5'};
+for (let i = 1; i <= 50; i++) {
+  const it = { id: 'M' + i, sec: 'Math', label: String(i), page: 71 + i, ex: 122 + 2 * i };
+  const a = MATH[i];
+  if (typeof a === 'string' && /^[A-D]$/.test(a)) { it.kind = 'mc'; it.a = a; }
+  else if (a !== undefined) { it.kind = 'num'; it.a = a; }
+  ITEMS.push(it);
+}
+const byId = id => ITEMS.find(i => i.id === id);
+Object.assign(byId('M8'), { kind: 'drop', blanks: [['0.5','2','3'], ['L + 8','L + 12','K + 20'], ['44','48','56']], a: ['2','K + 20','56'],
+  hint: 'Three drop-downs, top to bottom.' });
+Object.assign(byId('M10'), { kind: 'multi', n: 6, pick: 2, a: ['A','E'], hint: 'Choices lettered A–F from top to bottom.' });
+Object.assign(byId('M17'), { kind: 'tiles', tiles: ['1','17','-5','-8','11'], boxes: 2, a: ['1','-5'], hint: 'Boxes left to right.' });
+Object.assign(byId('M27'), { kind: 'tiles', tiles: ['-56','-40','-4','4','20','28','40','56'], boxes: 3, a: ['-4','28','-56'], hint: 'Boxes top to bottom. A tile can be used more than once.' });
+Object.assign(byId('M37'), { kind: 'multi', n: 7, a: ['(1, 3)','(3, 9)','(4, 12)'], letters: ['(1, 1)','(1, 3)','(2, 5)','(3, 7)','(3, 9)','(4, 12)','(5, 14)'], hint: 'Pick every point that belongs.' });
+Object.assign(byId('M43'), { kind: 'ray', a: { x: 1, closed: true, dir: 'right' } });
+
+/* ------------------------------------------------------------------ state */
+let S = lget(KEY, null);
+function fresh(order){
+  const seq = order === 'math' ? ITEMS.filter(i => i.sec === 'Math').concat(ITEMS.filter(i => i.sec === 'ELA')) : ITEMS.slice();
+  return { started: Date.now(), order, seq: seq.map(i => i.id), cur: 0, ans: {}, flag: {}, left: TOTAL_SECS, timed: true, paused: false, done: false, sid: newSessionId(), qsecs: {} };
+}
+function save(){ lset(KEY, S); }
+
+/* ------------------------------------------------------------------ start screen */
+function showStart(){
+  const st = document.getElementById('start');
+  const inProg = S && !S.done;
+  const answered = inProg ? Object.keys(S.ans).length : 0;
+  st.innerHTML = `
+    <a href="index.html" class="meta">&larr; SHSAT Prep</a>
+    <h1>Practice Test A</h1>
+    <p>The DOE's full-length practice test: 50 reading items and 50 math. Read each question in the test on the left and answer on the right.
+    Your answers save after every click, so a reload or a closed tab never loses work.</p>
+    ${inProg ? `<div class="card"><h2>Test in progress</h2>
+      <p>${answered} of ${ITEMS.length} answered${S.timed ? `, ${fmt(S.left)} left on the clock` : ', untimed'}.</p>
+      <button class="primary" onclick="resume()">Continue where you left off</button>
+      <button onclick="if(confirm('Throw away this attempt and start over?')){S=null;lset(KEY,null);showStart()}">Start over</button></div>` : `
+    <div class="card"><h2>Start the test</h2>
+      <p class="meta">The real SHSAT gives 180 minutes for both sections together. You choose which section to do first.</p>
+      <div class="row"><label>First section</label>
+        <select id="ord"><option value="ela">Reading (ELA) first</option><option value="math">Math first</option></select></div>
+      <div class="row"><label>Timer</label>
+        <select id="tim"><option value="1">180 minutes, like the real test</option><option value="0">Untimed</option></select></div>
+      <button class="primary" onclick="begin()">Begin</button></div>`}
+    ${S && S.done ? `<div class="card"><h2>Last result</h2><p>${esc(S.scoreText || '')}</p><button onclick="showResults()">See results</button></div>` : ''}
+    <div class="card"><h2>Tips</h2>
+      <ul class="meta" style="padding-left:18px;margin:0">
+        <li>The test opens beside the answers. If it doesn't show on your device, use the link above the test to open it in its own tab.</li>
+        <li>Use the flag to mark questions to come back to. Review &amp; submit shows anything blank or flagged.</li>
+        <li>The clock only runs while this page is open, and Pause stops it.</li>
+      </ul></div>`;
+  st.style.display = 'block';
+  document.getElementById('test').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+}
+function begin(){
+  S = fresh(document.getElementById('ord').value);
+  S.timed = document.getElementById('tim').value === '1';
+  save(); resume();
+}
+function resume(){
+  document.getElementById('start').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('test').style.display = 'flex';
+  S.paused = false; lastTick = Date.now(); qStart = Date.now();
+  render(true);
+}
+
+/* ------------------------------------------------------------------ clock */
+let lastTick = Date.now(), qStart = Date.now();
+function fmt(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
+setInterval(() => {
+  const now = Date.now(), dt = (now - lastTick) / 1000; lastTick = now;
+  if (!S || S.done || S.paused || document.getElementById('test').style.display !== 'flex' || document.hidden) return;
+  if (S.timed) {
+    S.left -= dt;
+    if (S.left <= 0) { S.left = 0; save(); alertTimeUp(); return; }
+  } else S.left -= 0;
+  S.elapsed = (S.elapsed || 0) + dt;
+  drawClock();
+  if (Math.round(S.elapsed) % 5 === 0) save();
+}, 1000);
+function drawClock(){
+  const c = document.getElementById('clock');
+  c.textContent = S.timed ? fmt(S.left) : fmt(S.elapsed || 0) + ' (untimed)';
+  c.classList.toggle('low', S.timed && S.left < 600);
+}
+function togglePause(){ S.paused = !S.paused; document.getElementById('pausebtn').textContent = S.paused ? 'Resume' : 'Pause'; save();
+  document.getElementById('qbox').style.opacity = S.paused ? .3 : 1; }
+let timeUpShown = false;
+function alertTimeUp(){ if (timeUpShown) return; timeUpShown = true; openReview(true); }
+
+/* ------------------------------------------------------------------ test screen */
+function cur(){ return byId(S.seq[S.cur]); }
+function trackTime(){ const it = cur(); if (!it) return; const d = (Date.now() - qStart) / 1000; S.qsecs[it.id] = (S.qsecs[it.id] || 0) + Math.min(d, 600); qStart = Date.now(); }
+function go(k){ trackTime(); S.cur = Math.max(0, Math.min(S.seq.length - 1, k)); save(); render(true); }
+let shownPage = null;
+function render(movePdf){
+  const it = cur();
+  document.getElementById('secname').textContent = (it.sec === 'ELA' ? 'Reading, ' + SETS[it.set] : 'Math');
+  drawClock();
+  // PDF on the left, opened at this item's page
+  if (movePdf && shownPage !== it.page) {
+    shownPage = it.page;
+    document.getElementById('pdf').src = PDF_TEST + '#page=' + it.page;
+  }
+  document.getElementById('pdfnote').innerHTML = `This item is on <b>page ${it.page}</b> of the test. <a href="${PDF_TEST}#page=${it.page}" target="_blank" rel="noopener">Open the test in its own tab</a>`;
+  const name = it.sec === 'ELA' ? (it.set === 'S' ? 'ELA standalone Item ' + it.label.split('-')[1] : 'Passage Set ' + it.set + ' Item ' + it.label.split('-')[1]) : 'Math Item ' + it.label;
+  let h = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">${name}</h2>
+    <button onclick="S.flag['${it.id}']=!S.flag['${it.id}'];save();render()">${S.flag[it.id] ? '⚑ Flagged' : '⚐ Flag'}</button></div>`;
+  h += `<p class="meta">Question ${S.cur + 1} of ${S.seq.length}</p>`;
+  h += widget(it);
+  if (it.hint) h += `<div class="hint">${it.hint}</div>`;
+  h += `<div class="row" style="margin-top:18px"><button onclick="go(S.cur-1)" ${S.cur ? '' : 'disabled'}>&larr; Back</button>
+    <button class="primary" onclick="go(S.cur+1)" ${S.cur < S.seq.length - 1 ? '' : 'disabled'}>Next &rarr;</button>
+    <button onclick="clearAns('${it.id}')" class="meta" style="margin-left:auto">Clear answer</button></div>`;
+  document.getElementById('qbox').innerHTML = h;
+  drawNav();
+}
+function drawNav(){
+  let h = '';
+  [['ELA', 'Reading'], ['Math', 'Math']].forEach(([sec, title]) => {
+    h += `<div class="meta"><b>${title}</b></div><div class="grid">`;
+    S.seq.forEach((id, k) => { const it = byId(id); if (it.sec !== sec) return;
+      h += `<button class="${has(id) ? 'ans' : ''} ${k === S.cur ? 'cur' : ''} ${S.flag[id] ? 'flag' : ''}" onclick="go(${k})">${it.label}</button>`; });
+    h += '</div>';
+  });
+  document.getElementById('nav').innerHTML = h;
+}
+function has(id){ const v = S.ans[id]; if (v == null) return false; if (Array.isArray(v)) return v.some(x => x !== '' && x != null); if (typeof v === 'object') return v.x !== '' && v.x != null; return String(v) !== ''; }
+function setAns(id, v){ S.ans[id] = v; save(); drawNav(); }
+function clearAns(id){ delete S.ans[id]; save(); render(); }
+
+function widget(it){
+  const v = S.ans[it.id];
+  if (it.kind === 'mc') return 'ABCD'.split('').map(L => `<div class="opt ${v === L ? 'on' : ''}" onclick="setAns('${it.id}','${L}');render()"><b>${L}</b></div>`).join('');
+  if (it.kind === 'pos') return it.choices.map(c => `<div class="opt ${v === c ? 'on' : ''}" onclick="setAns('${it.id}','${c}');render()">${c}</div>`).join('');
+  if (it.kind === 'multi') {
+    const letters = it.letters || 'ABCDEFG'.slice(0, it.n).split(''), sel = v || [];
+    return `<p class="meta">${it.pick ? 'Select <b>two</b>.' : 'Select all that apply.'}</p>` + letters.map(L => `<div class="opt ${sel.includes(L) ? 'on' : ''}" onclick="toggleMulti('${it.id}','${L}')"><input type="checkbox" ${sel.includes(L) ? 'checked' : ''}> <b>${L}</b></div>`).join('');
+  }
+  if (it.kind === 'num') return `<p class="meta">Type your answer. Fractions like 7/5, mixed numbers like -4 1/3, and decimals all work.</p>
+    <input type="text" inputmode="text" value="${esc(v || '')}" oninput="setAns('${it.id}',this.value)" placeholder="your answer" style="width:200px">`;
+  if (it.kind === 'drop') { const sel = v || [];
+    return it.blanks.map((ch, k) => `<div class="row"><label>Drop-down ${k + 1}</label><select onchange="setPart('${it.id}',${k},this.value,${it.blanks.length})"><option value="">Choose…</option>${ch.map(c => `<option ${sel[k] === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>`).join(''); }
+  if (it.kind === 'tiles') { const sel = v || [];
+    return Array.from({ length: it.boxes }, (_, k) => `<div class="row"><label>Box ${k + 1}</label><select onchange="setPart('${it.id}',${k},this.value,${it.boxes})"><option value="">Choose…</option>${it.tiles.map(c => `<option ${sel[k] === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>`).join(''); }
+  if (it.kind === 'sort') { const sel = v || [];
+    return `<p class="meta">Put each quotation in a box.</p>` + it.rows.map((r, k) => `<div class="row"><label>${r}</label><select onchange="setPart('${it.id}',${k},this.value===''?'':+this.value,${it.rows.length})"><option value="">Choose…</option>${it.boxes.map((b, j) => `<option value="${j}" ${sel[k] === j ? 'selected' : ''}>${b}</option>`).join('')}</select></div>`).join(''); }
+  if (it.kind === 'ray') { const r = v || {};
+    return `<p class="meta">Describe your ray.</p>
+      <div class="row"><label>Endpoint at</label><input type="text" value="${esc(r.x ?? '')}" oninput="setRay('${it.id}','x',this.value)" style="width:90px"></div>
+      <div class="row"><label>Endpoint dot</label><select onchange="setRay('${it.id}','closed',this.value)"><option value="">Choose…</option><option value="1" ${r.closed === '1' ? 'selected' : ''}>Closed (filled in)</option><option value="0" ${r.closed === '0' ? 'selected' : ''}>Open (empty)</option></select></div>
+      <div class="row"><label>Ray points</label><select onchange="setRay('${it.id}','dir',this.value)"><option value="">Choose…</option><option value="left" ${r.dir === 'left' ? 'selected' : ''}>Left</option><option value="right" ${r.dir === 'right' ? 'selected' : ''}>Right</option></select></div>`; }
+  return '';
+}
+function toggleMulti(id, L){ const it = byId(id); let sel = (S.ans[id] || []).slice();
+  if (sel.includes(L)) sel = sel.filter(x => x !== L); else { if (it.pick && sel.length >= it.pick) sel.shift(); sel.push(L); }
+  setAns(id, sel); render(); }
+function setPart(id, k, val, n){ const a = (S.ans[id] || Array(n).fill('')).slice(); a[k] = val; setAns(id, a); }
+function setRay(id, f, val){ const r = Object.assign({}, S.ans[id] || {}); r[f] = val; setAns(id, r); }
+
+/* ------------------------------------------------------------------ scoring */
+function num(s){
+  s = String(s).trim().replace(/−/g, '-').replace(/\s+/g, ' ');
+  if (s === '') return NaN;
+  let m = /^(-?)(\d+) (\d+)\/(\d+)$/.exec(s); if (m) return (m[1] ? -1 : 1) * (+m[2] + m[3] / m[4]);
+  m = /^(-?\d*\.?\d+)\/(-?\d*\.?\d+)$/.exec(s); if (m) return m[1] / m[2];
+  return +s;
+}
+function correct(it, v){
+  if (v == null) return false;
+  switch (it.kind) {
+    case 'mc': case 'pos': return v === it.a;
+    case 'multi': return Array.isArray(v) && v.length === it.a.length && it.a.every(x => v.includes(x));
+    case 'num': { const x = num(v), y = num(it.a); return isFinite(x) && Math.abs(x - y) < 0.005; }
+    case 'drop': case 'tiles': case 'sort': return Array.isArray(v) && it.a.every((x, k) => String(v[k]) === String(x));
+    case 'ray': return num(v.x) === it.a.x && v.closed === (it.a.closed ? '1' : '0') && v.dir === it.a.dir;
+  }
+  return false;
+}
+function show(it, v){
+  if (v == null || (Array.isArray(v) && !v.some(x => x !== '' && x != null))) return '(blank)';
+  if (it.kind === 'sort') return it.rows.map((r, k) => r + ' → ' + (v[k] === '' || v[k] == null ? '?' : (v[k] ? 'Human' : 'Nature'))).join('; ');
+  if (it.kind === 'ray') return `endpoint ${v.x || '?'}, ${v.closed === '1' ? 'closed' : v.closed === '0' ? 'open' : '?'}, ${v.dir || '?'}`;
+  if (Array.isArray(v)) return v.map(x => x === '' ? '?' : x).join(', ');
+  return String(v);
+}
+function keyText(it){
+  if (it.kind === 'sort') return it.rows.map((r, k) => r + ' → ' + (it.a[k] ? 'Human' : 'Nature')).join('; ');
+  if (it.kind === 'ray') return `endpoint ${it.a.x}, closed, ${it.a.dir}`;
+  if (Array.isArray(it.a)) return it.a.join(', ');
+  return String(it.a);
+}
+
+/* ------------------------------------------------------------------ review & submit */
+function openReview(timeUp){
+  trackTime(); save();
+  const blank = S.seq.filter(id => !has(id)).map(byId), flagged = S.seq.filter(id => S.flag[id]).map(byId);
+  const list = a => a.length ? a.map(it => `<button onclick="closeReview();go(${S.seq.indexOf(it.id)})" style="margin:2px">${it.sec === 'Math' ? 'M' : ''}${it.label}</button>`).join('') : '<span class="meta">none</span>';
+  document.getElementById('qbox').innerHTML = `<h2>${timeUp ? 'Time is up' : 'Review &amp; submit'}</h2>
+    ${timeUp ? '<p>The 180 minutes are over. On the real test your answers would be submitted now.</p>' : ''}
+    <p><b>Blank (${blank.length})</b><br>${list(blank)}</p>
+    <p><b>Flagged (${flagged.length})</b><br>${list(flagged)}</p>
+    <div class="row"><button class="primary" onclick="if(confirm('Submit the test? You can\\'t change answers after this.'))submit()">Submit test</button>
+    ${timeUp ? '' : '<button onclick="closeReview()">Back to the test</button>'}</div>`;
+}
+function closeReview(){ render(); }
+function submit(){
+  trackTime();
+  S.done = true; S.finished = Date.now();
+  const res = ITEMS.map(it => ({ it, v: S.ans[it.id], ok: correct(it, S.ans[it.id]) }));
+  const e = res.filter(r => r.it.sec === 'ELA'), m = res.filter(r => r.it.sec === 'Math');
+  const eOk = e.filter(r => r.ok).length, mOk = m.filter(r => r.ok).length;
+  S.scoreText = `Reading ${eOk}/${e.length} · Math ${mOk}/${m.length}`;
+  save();
+  const form = 'DOE Practice Test A';
+  logEvents(res.map(r => ({ app: 'practice', session: S.sid, kind: 'answer', form, block: r.it.sec === 'ELA' ? 'Reading ' + SETS[r.it.set] : 'Math',
+    n: r.it.label, tag: 'testA-' + (r.it.t || 'math'), chosen: show(r.it, r.v), correct: keyText(r.it), ok: r.ok ? 1 : 0, secs: Math.round(S.qsecs[r.it.id] || 0) })));
+  logEvents([{ app: 'practice', session: S.sid, kind: 'session', title: 'Full test: DOE Practice Test A' + (S.timed ? '' : ' (untimed)'),
+    score: S.scoreText, secs: Math.round(S.elapsed || 0), tag: 'full-test' }]);
+  showResults();
+}
+const TYPE = { whole: 'Whole passage (summary, structure, central idea)', ev: 'Evidence (which quote proves it)', lines: 'Exact words or lines', edit: 'Revising/editing' };
+function showResults(){
+  const res = ITEMS.map(it => ({ it, v: S.ans[it.id], ok: correct(it, S.ans[it.id]) }));
+  const e = res.filter(r => r.it.sec === 'ELA'), m = res.filter(r => r.it.sec === 'Math');
+  const by = {}; e.forEach(r => { const t = r.it.t; by[t] = by[t] || { q: 0, ok: 0 }; by[t].q++; by[t].ok += r.ok; });
+  const miss = res.filter(r => !r.ok);
+  let h = `<a href="index.html" class="meta">&larr; SHSAT Prep</a><h1>Practice Test A results</h1>
+    <div class="card"><h2>${esc(S.scoreText)}</h2>
+    <p class="meta">${S.timed ? 'Timed' : 'Untimed'} · ${Math.round((S.elapsed || 0) / 60)} minutes · finished ${new Date(S.finished).toLocaleString()}</p>
+    <table><tr><th>Reading question type</th><th>Right</th></tr>${Object.keys(TYPE).filter(t => by[t]).map(t => `<tr><td>${TYPE[t]}</td><td>${by[t].ok}/${by[t].q}</td></tr>`).join('')}</table></div>
+    <div class="card"><h2>Missed (${miss.length})</h2>
+    <p class="meta">"Why" opens the DOE's own explanation for that item.</p>
+    <table><tr><th>Item</th><th>You</th><th>Answer</th><th></th></tr>
+    ${miss.map(r => `<tr><td>${r.it.sec === 'Math' ? 'Math ' + r.it.label : 'Reading ' + r.it.label}${r.it.t ? `<div class="meta">${TYPE[r.it.t]}</div>` : ''}</td>
+      <td class="bad">${esc(show(r.it, r.v))}</td><td class="ok">${esc(keyText(r.it))}</td>
+      <td><a href="${PDF_EXPL}#page=${r.it.ex}" target="_blank" rel="noopener">Why</a> · <a href="${PDF_TEST}#page=${r.it.page}" target="_blank" rel="noopener">Question</a></td></tr>`).join('')}</table></div>
+    <button onclick="if(confirm('Start a new attempt? This result stays on the parent page.')){S=null;lset(KEY,null);showStart()}">Take it again</button>`;
+  const el = document.getElementById('results'); el.innerHTML = h; el.style.display = 'block';
+  document.getElementById('start').style.display = 'none';
+  document.getElementById('test').style.display = 'none';
+}
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+addEventListener('pagehide', () => { if (S && !S.done) { trackTime(); save(); } });
+if (S && S.done) showResults(); else showStart();
+</script>
+</body>
+</html>
