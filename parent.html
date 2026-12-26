@@ -40,7 +40,7 @@
   <div class="sub">Every answer and session from the practice sets and grammar lessons. Time counts whenever the app is in front and being used, including reading.</div>
   <div id="app"><p class="meta">Loading&hellip;</p></div>
 </div>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script src="bank.js"></script>
 <script src="items.js"></script>
 <script src="gengrammar.js"></script>
@@ -65,7 +65,7 @@ const bar = p => `<span class="bar"><i class="${p < 60 ? 'low' : p < 80 ? 'mid' 
 function fixScore(v){ const m = /^(\d{4})-(\d{2})-(\d{2})T/.exec(String(v || '')); return m ? (+m[2]) + '/' + (+m[3]) : v; }
 async function rows(){
   let local = []; try { local = JSON.parse(localStorage.getItem('shsat:log')) || []; } catch (e) {}
-  if (!LOG_URL) return { rows: local, source: 'this device only (no log endpoint configured in config.js)' };
+  if (!LOG_URL) return { rows: local, source: 'this device only' };
   try {
     const r = await fetch(LOG_URL); const remote = await r.json();
     // A batch whose page closed before the POST was acknowledged is sent again on the next

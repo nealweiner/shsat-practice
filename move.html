@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Move my progress</title>
+<style>
+  body{margin:0;background:#FBFAF7;color:#1A2B4A;font:16px/1.55 Georgia,serif}
+  main{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:26px;margin:0 0 8px}
+  a{color:#2b6cb0}
+  button,input{font:16px system-ui,sans-serif;padding:10px 14px;border-radius:8px;border:1px solid #b9ae98;max-width:100%;box-sizing:border-box}
+  button{background:#1A2B4A;color:#fff;cursor:pointer}button:disabled{opacity:.5}
+  label{display:block;margin:14px 0}label input:not([type=checkbox]){display:block;margin-top:4px}
+  .code{font:700 24px ui-monospace,monospace;letter-spacing:.04em}
+  .card{background:#fff;border:1px solid #DDD6C9;border-radius:10px;padding:14px 18px;margin:12px 0}
+</style>
+</head>
+<body><main>
+  <h1>Move my progress</h1>
+  <p>This saves the SHSAT, grammar and ISEE progress from this browser into a locked file. Do this once on each device and browser you practice on.</p>
+  <button id="save">Save my progress</button>
+  <div id="out" aria-live="polite"></div>
+</main>
+<script src="transfer.js"></script>
+<script>
+const out = document.getElementById('out'), btn = document.getElementById('save');
+if (!savedKeys().length) { btn.disabled = true; out.innerHTML = '<p>There is no saved progress in this browser.</p>'; }
+btn.onclick = async () => {
+  btn.disabled = true;
+  const code = newCode(), file = await packProgress(code);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([file], { type: 'application/json' })); a.download = 'practice-progress.json';
+  document.body.append(a); a.click(); a.remove();
+  out.innerHTML = '<div class="card"><p>Saved as <b>practice-progress.json</b>. Write down this code:</p><p class="code"></p><p>Then open the new practice site on this device, choose <b>Bring in my progress</b>, pick the file and type the code. Nothing here is deleted.</p></div>';
+  out.querySelector('.code').textContent = code;
+  btn.disabled = false;
+};
+</script>
+</body>
+</html>

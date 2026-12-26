@@ -1,6 +1,6 @@
 // Activity log shared by the SHSAT apps. Every answer and every finished session is
-// kept on this device (localStorage 'shsat:log') and, when LOG_URL is set in
-// config.js, posted to the Google Apps Script endpoint that feeds the parent page.
+// kept on this device (localStorage 'shsat:log'), where the parent page reads it.
+// If LOG_URL is set in config.js, events are posted there too. It is empty now.
 // Needs config.js loaded first (LOG_URL may be '').
 var LOG_MAX_LOCAL = 20000;
 var APP_NAME = /Grammar/.test(document.title) ? 'grammar' : 'practice';
