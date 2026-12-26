@@ -40,7 +40,7 @@
   <div class="sub">Every answer and session from the practice sets and grammar lessons. Time counts whenever the app is in front and being used, including reading.</div>
   <div id="app"><p class="meta">Loading&hellip;</p></div>
 </div>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script src="bank.js"></script>
 <script src="items.js"></script>
 <script src="gengrammar.js"></script>
@@ -65,14 +65,9 @@ const bar = p => `<span class="bar"><i class="${p < 60 ? 'low' : p < 80 ? 'mid' 
 function fixScore(v){ const m = /^(\d{4})-(\d{2})-(\d{2})T/.exec(String(v || '')); return m ? (+m[2]) + '/' + (+m[3]) : v; }
 async function rows(){
   let local = []; try { local = JSON.parse(localStorage.getItem('shsat:log')) || []; } catch (e) {}
-  if (!LOG_URL) return { rows: local, source: 'this device only (no log endpoint configured in config.js)' };
-  const key = (() => { try { return JSON.parse(localStorage.getItem('shsat:logkey')) || ''; } catch (e) { return ''; } })();
-  if (!key) return { rows: local, source: 'this device only', ask: 'Enter the log key to see every device.' };
+  if (!LOG_URL) return { rows: local, source: 'this device only' };
   try {
-    const r = await fetch(LOG_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ key, read: true }) });
-    const reply = await r.json();
-    if (!reply.ok) return { rows: local, source: 'this device only', ask: 'That log key was not accepted. Check it and try again.' };
-    const remote = reply.rows;
+    const r = await fetch(LOG_URL); const remote = await r.json();
     // A batch whose page closed before the POST was acknowledged is sent again on the next
     // load, so the sheet can hold the same row twice (same timestamp, same everything).
     const seen = new Set(), uniq = remote.filter(e => { const k = JSON.stringify(e); return seen.has(k) ? false : (seen.add(k), true); });
@@ -268,14 +263,7 @@ function render(R){
   app.innerHTML = h;
 }
 const app = document.getElementById('app');
-// The shared log needs a key (tools/apps-script.gs, setup()). It is kept on this device only.
-function askKey(msg){
-  const f = document.createElement('form'); f.className = 'warn'; f.style.marginBottom = '14px';
-  f.innerHTML = '<label>' + esc(msg) + ' <input type="password" autocomplete="off" required aria-label="Log key"></label> <button>Save</button>';
-  f.onsubmit = ev => { ev.preventDefault(); localStorage.setItem('shsat:logkey', JSON.stringify(f.querySelector('input').value.trim())); location.reload(); };
-  app.before(f);
-}
-rows().then(R => { if (R.ask) askKey(R.ask); render(R); });
+rows().then(render);
 </script>
 </body>
 </html>

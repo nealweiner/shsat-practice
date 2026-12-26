@@ -129,8 +129,8 @@
 <div id="app"></div>
 </div>
 
-<script src="config.js"></script>
-<script src="log.js?v=3"></script>
+<script src="config.js?v=2"></script>
+<script src="log.js?v=2"></script>
 <script src="bank.js"></script>
 <script src="dups.js"></script>
 <script src="mathmeta.js"></script>
@@ -292,7 +292,7 @@ async function markSeen(){
   if (!SEEN) {
     SEEN = {};
     let rows = load('log', []);
-    if (LOG_URL) { try { rows = await readLog(); } catch (e) {} }
+    if (LOG_URL) { try { rows = await (await fetch(LOG_URL)).json(); } catch (e) {} }
     const byLabel = {}; FORMS.forEach(f => byLabel[f.label] = f.id);
     const seenIds = new Set();
     rows.forEach(e => { if (e.kind === 'answer' && e.form && byLabel[e.form]) { const id = byLabel[e.form] + ':' + e.n; seenIds.add(DUPS[id] || id); } });
@@ -739,7 +739,7 @@ window.resumeAdaptive = function(){
 window.startAdaptive = async function(){
   let theta = load('theta', null);
   if (theta == null && LOG_URL) {              // a new device: pick the level up from the shared log
-    try { const rows = await readLog();
+    try { const rows = await (await fetch(LOG_URL)).json();
       const m = rows.filter(r => r.kind === 'session' && /level \d+ \u2192 (\d+)/.test(r.title)).pop();
       if (m) theta = +RegExp.$1 / 100; } catch (e) {}
   }
