@@ -11,6 +11,16 @@ function deviceId(){
   if (!id) { id = Math.random().toString(36).slice(2, 8); lset('device', id); }
   return id;
 }
+// The key that lets this device read the shared log. Entered on the parent page; never in the code.
+function logKey(){ return lget('logkey', ''); }
+// Every row of the shared log. Throws 'nokey' or 'badkey' so a page can ask for the key.
+async function readLog(){
+  if (!logKey()) throw new Error('nokey');
+  var r = await fetch(LOG_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ key: logKey(), read: true }) });
+  var d = await r.json();
+  if (!d.ok) throw new Error('badkey');
+  return d.rows;
+}
 function newSessionId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 
 // Fields: ts, app, device, session, kind ('answer'|'session'), form, block, n, tag,
@@ -31,7 +41,7 @@ function flushLog(){
   if (flushing || !q.length || !LOG_URL) return;
   flushing = true;
   // text/plain avoids a CORS preflight; Apps Script reads the raw body.
-  fetch(LOG_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(q) })
+  fetch(LOG_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(logKey() ? { key: logKey(), events: q } : q) })
     .then(function(){ lset('queue', lget('queue', []).slice(q.length)); })
     .catch(function(){})
     .then(function(){ flushing = false; });
